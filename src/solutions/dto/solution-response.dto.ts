@@ -7,8 +7,8 @@ export class SolutionResponseDto {
   description: string;
   molarConcentration: number | null;
   ph: number | null;
-  imageUrl: string;
-  videoUrl: string;
+  imageUrl: string | null;
+  videoUrl: string | null;
   likesCount: number;
   isLiked: boolean;
   isCreator: 0 | 1;

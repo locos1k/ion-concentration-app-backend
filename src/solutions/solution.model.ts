@@ -11,9 +11,7 @@ export interface SolutionView {
   likedBy: number[];
   status: SolutionStatus;
   creatorId: number;
-  imageUrl: string;
-  videoUrl: string;
+  imageUrl: string | null;
+  videoUrl: string | null;
   likesCount: number;
-  descriptionShort: string;
-  descriptionRest: string;
 }

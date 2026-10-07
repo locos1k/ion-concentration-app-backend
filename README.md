@@ -4,8 +4,10 @@
 их можно листать лентой, добавлять и публиковать, искать по молярной концентрации,
 ставить лайки и удалять.
 
-Стек: **NestJS** + **Handlebars** для страниц (ЛР1–2), **REST API** с JSON (ЛР3),
+В этой ветке (ЛР3) только веб-сервис, без интерфейса: **REST API** на **NestJS** с JSON,
 **PostgreSQL** (через **TypeORM**) — основное хранилище, **MinIO** — для фото и видео.
+Страницы на шаблонах (ЛР1–2) остались в ветках `lab1-solutions-design` и
+`lab2-solutions-database`.
 
 ## Запуск
 
@@ -17,7 +19,7 @@ npm run migrate                                # создать таблицы (
 npm run start:dev
 ```
 
-Приложение поднимется на `http://localhost:3000`. Страницы — `/solutions`, API — `/api/...`.
+Приложение поднимется на `http://localhost:3000`, API — `/api/...`.
 Adminer — на `http://localhost:8081`, консоль MinIO — на `http://localhost:9001`.
 
 Бакет `solution-assets` в MinIO должен существовать и быть открыт на чтение
@@ -29,11 +31,10 @@ Adminer — на `http://localhost:8081`, консоль MinIO — на `http://
 
 ## Что где лежит
 
-- `src/solutions/` — растворы: контроллеры (страницы и API), сервис, entity, DTO
+- `src/solutions/` — растворы: контроллер API, сервис, entity, DTO
 - `src/solutions/dto/` — входные DTO с валидацией и сериализатор ответа (`solution-response.dto.ts`)
 - `src/solutions/solution-media.service.ts` — загрузка файлов в MinIO
 - `src/users/` — пользователи: регистрация, заглушки входа/выхода, функция-singleton текущего пользователя
-- `views/`, `public/` — шаблоны и статика страниц из ЛР1–2
 - `scripts/migrate.ts` — создаёт таблицы по entity, `scripts/seed.sql` — тестовые данные
 - `docker-compose.yml` — PostgreSQL, Adminer и MinIO
 
@@ -78,7 +79,7 @@ Adminer — на `http://localhost:8081`, консоль MinIO — на `http://
 | `description` | string | описание (у черновика пустая строка) |
 | `molarConcentration` | number \| null | молярная концентрация, моль/л |
 | `ph` | number \| null | водородный показатель |
-| `imageUrl`, `videoUrl` | string | ссылки на файлы в MinIO (или на файлы по умолчанию, если ключ пуст) |
+| `imageUrl`, `videoUrl` | string \| null | ссылки на файлы в MinIO (`null`, если ключ в БД пуст) |
 | `likesCount` | number | число лайков |
 | `isLiked` | boolean | текущий пользователь поставил лайк |
 | `isCreator` | 0 \| 1 | текущий пользователь — создатель раствора |
@@ -109,8 +110,8 @@ Adminer — на `http://localhost:8081`, консоль MinIO — на `http://
 | `molar_concentration` | numeric(5,3), null | молярная концентрация, моль/л (заполняется при публикации) |
 | `ph` | numeric(4,2), null | водородный показатель (заполняется при публикации) |
 | `description` | varchar(500), null | краткое описание |
-| `image` | varchar(255) | ключ изображения в MinIO (пусто — файл по умолчанию) |
-| `video` | varchar(255) | ключ видео в MinIO (пусто — файл по умолчанию) |
+| `image` | varchar(255) | ключ изображения в MinIO |
+| `video` | varchar(255) | ключ видео в MinIO |
 | `status` | varchar(10) | `draft` / `published` / `deleted` |
 | `created_at` | timestamp | дата создания |
 | `published_at` | timestamp, null | дата публикации |
@@ -133,19 +134,6 @@ Adminer — на `http://localhost:8081`, консоль MinIO — на `http://
 | `solution_id` | integer, FK → `solutions.solution_id` | какому раствору |
 
 У каждого пользователя не больше одного раствора в статусе `draft`.
-
-## Страницы (ЛР1–2)
-
-Все адреса начинаются с `/solutions`:
-
-- **`/solutions`** и **`/solutions/:id?next=true`** — лента опубликованных растворов
-- **`/solutions/draft`** — добавление: форма с названием, затем форма публикации
-- **`/solutions/list?min=&max=`** — каталог с фильтром по молярной концентрации и
-  кнопкой логического удаления (сырой SQL `UPDATE`)
-
-Эти страницы сделаны по условиям ЛР2: файлы из формы на сервер не отправляются, у новых
-черновиков показываются фото и видео по умолчанию из `public/img`. Загрузка настоящих
-файлов в MinIO работает через API (`POST /api/solutions`).
 
 ## MinIO
 

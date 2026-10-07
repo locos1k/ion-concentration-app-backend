@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SolutionsRedirectController } from './solutions-redirect.controller.js';
 import { SolutionsModule } from './solutions/solutions.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -25,6 +24,5 @@ import { UsersModule } from './users/users.module.js';
     SolutionsModule,
     UsersModule,
   ],
-  controllers: [SolutionsRedirectController],
 })
 export class AppModule {}
