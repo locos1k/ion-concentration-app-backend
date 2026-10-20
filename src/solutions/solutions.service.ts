@@ -26,7 +26,7 @@ const ALLOWED_TRANSITIONS: Record<SolutionStatus, SolutionStatus[]> = {
 
 function assertTransition(from: SolutionStatus, to: SolutionStatus): void {
   if (!ALLOWED_TRANSITIONS[from].includes(to)) {
-    throw new ConflictException(`Нельзя изменить статус «${from}» на «${to}»`);
+    throw new ConflictException();
   }
 }
 
@@ -101,7 +101,7 @@ export class SolutionsService {
   ): Promise<SolutionView> {
     const creatorId = getCurrentUser().id;
     const existing = await this.solutionRepo.findOne({ where: { status: 'draft', creatorId } });
-    if (existing) throw new ConflictException('У пользователя уже есть черновик');
+    if (existing) throw new ConflictException();
 
     const uploaded: string[] = [];
     try {
@@ -152,7 +152,7 @@ export class SolutionsService {
       where: { id, status: 'published' },
       relations: { likes: true },
     });
-    if (!entity) throw new NotFoundException(`Раствор ${id} не найден`);
+    if (!entity) throw new NotFoundException();
 
     const existing = entity.likes.find((like) => like.userId === userId);
     if (value === 1 && !existing) {
@@ -166,10 +166,10 @@ export class SolutionsService {
   private async findOwned(id: number): Promise<Solution> {
     const entity = await this.solutionRepo.findOne({ where: { id } });
     if (!entity || entity.status === 'deleted') {
-      throw new NotFoundException(`Раствор ${id} не найден`);
+      throw new NotFoundException();
     }
     if (entity.creatorId !== getCurrentUser().id) {
-      throw new ForbiddenException('Менять можно только свои растворы');
+      throw new ForbiddenException();
     }
     return entity;
   }

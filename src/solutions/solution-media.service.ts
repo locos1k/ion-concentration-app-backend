@@ -38,8 +38,7 @@ export class SolutionMediaService {
   async upload(file: Express.Multer.File, kind: MediaKind): Promise<string> {
     const extension = EXTENSIONS[kind][file.mimetype];
     if (!extension) {
-      const allowed = Object.keys(EXTENSIONS[kind]).join(', ');
-      throw new BadRequestException(`Неподдерживаемый тип файла ${file.mimetype}, допустимы: ${allowed}`);
+      throw new BadRequestException();
     }
 
     const key = `solution-${kind}-${randomUUID()}.${extension}`;

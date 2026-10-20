@@ -46,7 +46,7 @@ export class SolutionsApiController {
   @Get('draft')
   async getDraft(): Promise<SolutionResponseDto> {
     const draft = await this.solutionsService.getDraft();
-    if (!draft) throw new NotFoundException('Черновик не найден');
+    if (!draft) throw new NotFoundException();
     return this.serialize(draft);
   }
 
@@ -76,7 +76,7 @@ export class SolutionsApiController {
     const image = files?.image?.[0];
     const video = files?.video?.[0];
     if (!image || !video) {
-      throw new BadRequestException('Нужны оба файла: image (изображение) и video (видео)');
+      throw new BadRequestException();
     }
     const view = await this.solutionsService.createDraftWithMedia(dto.substanceName, image, video);
     return this.serialize(view);
@@ -110,7 +110,7 @@ export class SolutionsApiController {
   }
 
   private serializeOrNotFound(view: SolutionView | undefined): SolutionResponseDto {
-    if (!view) throw new NotFoundException('Раствор не найден');
+    if (!view) throw new NotFoundException();
     return this.serialize(view);
   }
 }

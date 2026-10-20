@@ -25,7 +25,7 @@ export class UsersService {
     } catch (error) {
       const code = (error as { driverError?: { code?: string } }).driverError?.code;
       if (error instanceof QueryFailedError && code === UNIQUE_VIOLATION) {
-        throw new ConflictException(`Логин «${dto.username}» уже занят`);
+        throw new ConflictException();
       }
       throw error;
     }

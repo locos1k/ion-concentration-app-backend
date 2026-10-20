@@ -4,13 +4,13 @@ import { IsNumber, IsOptional, Min } from 'class-validator';
 export class SolutionFiltersDto {
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'min должен быть числом' })
-  @Min(0, { message: 'Значение не может быть отрицательным' })
+  @IsNumber({})
+  @Min(0)
   min?: number;
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'max должен быть числом' })
-  @Min(0, { message: 'Значение не может быть отрицательным' })
+  @IsNumber({})
+  @Min(0)
   max?: number;
 }

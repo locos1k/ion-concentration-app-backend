@@ -1,4 +1,3 @@
-import { SolutionStatus } from '../entities/solution.entity.js';
 import { SolutionView } from '../solution.model.js';
 
 export class SolutionResponseDto {
@@ -10,9 +9,8 @@ export class SolutionResponseDto {
   imageUrl: string | null;
   videoUrl: string | null;
   likesCount: number;
-  isLiked: boolean;
+  isLiked: 0 | 1;
   isCreator: 0 | 1;
-  status: SolutionStatus;
 }
 
 export function toSolutionResponse(view: SolutionView, currentUserId: number): SolutionResponseDto {
@@ -25,8 +23,7 @@ export function toSolutionResponse(view: SolutionView, currentUserId: number): S
     imageUrl: view.imageUrl,
     videoUrl: view.videoUrl,
     likesCount: view.likesCount,
-    isLiked: view.likedBy.includes(currentUserId),
+    isLiked: view.likedBy.includes(currentUserId) ? 1 : 0,
     isCreator: view.creatorId === currentUserId ? 1 : 0,
-    status: view.status,
   };
 }

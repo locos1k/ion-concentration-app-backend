@@ -3,14 +3,14 @@ import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterUserDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString({ message: 'Логин должен быть строкой' })
-  @IsNotEmpty({ message: 'Логин обязателен' })
-  @MinLength(3, { message: 'Логин не короче 3 символов' })
-  @MaxLength(50, { message: 'Логин не длиннее 50 символов' })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(3)
+  @MaxLength(50)
   username: string;
 
-  @IsString({ message: 'Пароль должен быть строкой' })
-  @MinLength(6, { message: 'Пароль не короче 6 символов' })
-  @MaxLength(72, { message: 'Пароль не длиннее 72 символов' })
+  @IsString()
+  @MinLength(6)
+  @MaxLength(72)
   password: string;
 }
