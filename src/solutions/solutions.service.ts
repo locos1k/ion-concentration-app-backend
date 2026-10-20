@@ -13,7 +13,6 @@ import { Like } from './entities/like.entity.js';
 import { Solution, SolutionStatus } from './entities/solution.entity.js';
 import { SolutionMediaService } from './solution-media.service.js';
 import { SolutionView } from './solution.model.js';
-import { getCurrentUser } from '../users/current-user.js';
 
 const MEDIA_BASE_URL =
   process.env.MEDIA_BASE_URL ?? 'http://localhost:9000/solution-assets';
@@ -72,9 +71,9 @@ export class SolutionsService {
     return entity ? this.toView(entity) : undefined;
   }
 
-  async getDraft(): Promise<SolutionView | undefined> {
+  async getDraft(userId: number): Promise<SolutionView | undefined> {
     const entity = await this.solutionRepo.findOne({
-      where: { status: 'draft', creatorId: getCurrentUser().id },
+      where: { status: 'draft', creatorId: userId },
       relations: { likes: true },
     });
     return entity ? this.toView(entity) : undefined;
@@ -95,11 +94,11 @@ export class SolutionsService {
   }
 
   async createDraftWithMedia(
+    creatorId: number,
     substanceName: string,
     image: Express.Multer.File,
     video: Express.Multer.File,
   ): Promise<SolutionView> {
-    const creatorId = getCurrentUser().id;
     const existing = await this.solutionRepo.findOne({ where: { status: 'draft', creatorId } });
     if (existing) throw new ConflictException();
 
@@ -126,8 +125,8 @@ export class SolutionsService {
     }
   }
 
-  async publish(id: number, fields: PublishSolutionDto): Promise<SolutionView> {
-    const entity = await this.findOwned(id);
+  async publish(userId: number, id: number, fields: PublishSolutionDto): Promise<SolutionView> {
+    const entity = await this.findOwned(userId, id);
     assertTransition(entity.status, 'published');
 
     await this.solutionRepo.update(id, {
@@ -140,14 +139,13 @@ export class SolutionsService {
     return this.loadView(id);
   }
 
-  async remove(id: number): Promise<void> {
-    const entity = await this.findOwned(id);
+  async remove(userId: number, id: number): Promise<void> {
+    const entity = await this.findOwned(userId, id);
     assertTransition(entity.status, 'deleted');
     await this.solutionRepo.update(id, { status: 'deleted' });
   }
 
-  async setLike(id: number, value: 0 | 1): Promise<SolutionView> {
-    const userId = getCurrentUser().id;
+  async setLike(userId: number, id: number, value: 0 | 1): Promise<SolutionView> {
     const entity = await this.solutionRepo.findOne({
       where: { id, status: 'published' },
       relations: { likes: true },
@@ -163,12 +161,12 @@ export class SolutionsService {
     return this.loadView(id);
   }
 
-  private async findOwned(id: number): Promise<Solution> {
+  private async findOwned(userId: number, id: number): Promise<Solution> {
     const entity = await this.solutionRepo.findOne({ where: { id } });
     if (!entity || entity.status === 'deleted') {
       throw new NotFoundException();
     }
-    if (entity.creatorId !== getCurrentUser().id) {
+    if (entity.creatorId !== userId) {
       throw new ForbiddenException();
     }
     return entity;

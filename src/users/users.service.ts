@@ -14,6 +14,10 @@ export class UsersService {
     private readonly userRepo: Repository<User>,
   ) {}
 
+  findByUsername(username: string): Promise<User | null> {
+    return this.userRepo.findOneBy({ username });
+  }
+
   async register(dto: RegisterUserDto): Promise<User> {
     const user = this.userRepo.create({
       username: dto.username,

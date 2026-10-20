@@ -25,6 +25,12 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
 
+  redis:
+    container_name: solutions_redis
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
   adminer:
     container_name: solutions_adminer
     image: adminer:latest

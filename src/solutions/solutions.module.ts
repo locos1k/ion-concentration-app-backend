@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module.js';
 import { Like } from './entities/like.entity.js';
 import { Solution } from './entities/solution.entity.js';
 import { User } from './entities/user.entity.js';
@@ -8,7 +9,7 @@ import { SolutionsApiController } from './solutions-api.controller.js';
 import { SolutionsService } from './solutions.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Solution, User, Like])],
+  imports: [TypeOrmModule.forFeature([Solution, User, Like]), AuthModule],
   controllers: [SolutionsApiController],
   providers: [SolutionsService, SolutionMediaService],
   exports: [SolutionsService, SolutionMediaService],
