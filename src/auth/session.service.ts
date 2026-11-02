@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
-import { SessionPayload, SessionUser } from './session-user.js';
+import { SessionUser } from './session-user.js';
 
 const KEY_PREFIX = 'session:';
 
@@ -21,11 +21,7 @@ export class SessionService implements OnModuleDestroy {
 
   async create(user: SessionUser): Promise<string> {
     const sessionId = randomUUID();
-    const payload: SessionPayload = {
-      id: user.id,
-      username: user.username,
-      expiresAt: Math.floor(Date.now() / 1000) + this.ttlSeconds,
-    };
+    const payload: SessionUser = { id: user.id, username: user.username };
     await this.redis.set(KEY_PREFIX + sessionId, JSON.stringify(payload), 'EX', this.ttlSeconds);
     return sessionId;
   }
@@ -33,8 +29,7 @@ export class SessionService implements OnModuleDestroy {
   async get(sessionId: string): Promise<SessionUser | null> {
     const raw = await this.redis.get(KEY_PREFIX + sessionId);
     if (!raw) return null;
-    const { id, username } = JSON.parse(raw) as SessionPayload;
-    return { id, username };
+    return JSON.parse(raw) as SessionUser;
   }
 
   async destroy(sessionId: string): Promise<void> {
