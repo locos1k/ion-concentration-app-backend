@@ -38,7 +38,7 @@ Swagger — на `http://localhost:3000/api/docs`.
 - `src/solutions/dto/` — входные DTO с валидацией и сериализатор ответа (`solution-response.dto.ts`)
 - `src/solutions/solution-media.service.ts` — загрузка файлов в MinIO
 - `src/users/` — пользователи: регистрация, вход и выход (`auth.controller.ts`, `auth.service.ts`), хеширование пароля
-- `src/auth/` — сессии в Redis (`session.service.ts`), guard'ы (`session.guard.ts`), декоратор `@CurrentUser()`
+- `src/auth/` — сессии в Redis через Lua-скрипты (`session.scripts.ts`, `session.service.ts`), guard'ы (`session.guard.ts`), декоратор `@CurrentUser()`
 - `scripts/migrate.ts` — создаёт таблицы по entity, `scripts/seed.sql` — тестовые данные
 - `docker-compose.yml` — PostgreSQL, Adminer, MinIO и Redis
 
@@ -48,15 +48,17 @@ Swagger — на `http://localhost:3000/api/docs`.
 гость и создатель).
 
 1. `POST /api/auth/login` проверяет логин и пароль (хеш scrypt, сравнение через `timingSafeEqual`).
-2. Если данные верны, сервер создаёт в Redis ключ `session:<uuid>` со значением
-   `{"id":1,"username":"student"}`: в сессии хранится только пользователь (id для проверки прав и
-   логин). Время жизни в значение не пишется: его отсчитывает сам Redis через TTL ключа
+2. Если данные верны, сервер создаёт в Redis сессию через **Lua-скрипт**
+   ([`src/auth/session.scripts.ts`](src/auth/session.scripts.ts)): хеш `session:<uuid>` с полями
+   `id` и `username`. В сессии хранится только пользователь (id для проверки прав и логин),
+   время в значение не пишется. Скрипт выполняется в Redis атомарно: `HSET` и `EXPIRE` идут
+   одной операцией, поэтому сессия не может остаться без срока жизни. Срок отсчитывает TTL ключа
    (`SESSION_TTL_SECONDS`, по умолчанию 1200 с, то есть 20 минут), по истечении ключ удаляется.
    Затем сервер устанавливает куку `sessionId` (`HttpOnly`, `SameSite=Lax`).
-3. Браузер или Postman отправляет куку с каждым запросом, guard находит сессию в Redis и кладёт
+3. Браузер или Postman отправляет куку с каждым запросом, guard читает сессию из Redis (Lua-скрипт с `HMGET`) и кладёт
    пользователя в запрос. Из него берутся создатель нового раствора, владелец при публикации
    и удалении, автор лайка и признаки `isLiked` / `isCreator`.
-4. `POST /api/auth/logout` удаляет ключ из Redis и очищает куку, после этого старая кука
+4. `POST /api/auth/logout` удаляет ключ из Redis (Lua-скрипт с `DEL`) и очищает куку, после этого старая кука
    даёт `401`.
 
 Два guard'а в [`src/auth/session.guard.ts`](src/auth/session.guard.ts):
@@ -70,8 +72,14 @@ Swagger — на `http://localhost:3000/api/docs`.
 
 ```bash
 docker exec solutions_redis redis-cli --scan --pattern 'session:*'
-docker exec solutions_redis redis-cli get session:<uuid>
+docker exec solutions_redis redis-cli hgetall session:<uuid>
 docker exec solutions_redis redis-cli ttl session:<uuid>
+```
+
+Логины всех активных сессий одним Lua-запросом:
+
+```bash
+docker exec solutions_redis redis-cli EVAL "local out = {} for _, key in ipairs(redis.call('KEYS', 'session:*')) do table.insert(out, key .. ' -> ' .. redis.call('HGET', key, 'username')) end return out" 0
 ```
 
 ## Ошибки
