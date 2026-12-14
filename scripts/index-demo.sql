@@ -8,7 +8,7 @@ CREATE INDEX IF NOT EXISTS idx_solutions_molar_concentration ON solutions (molar
 -- 2. План и время запроса С индексом (узкий диапазон концентрации)
 EXPLAIN ANALYZE
 SELECT * FROM solutions
-WHERE status = 'published' AND molar_concentration BETWEEN 0.5 AND 0.52
+WHERE status = 'published' AND molar_concentration BETWEEN 0.1 AND 0.12
 ORDER BY solution_id;
 
 -- 3. Удалить индекс
@@ -17,7 +17,7 @@ DROP INDEX idx_solutions_molar_concentration;
 -- 4. Тот же запрос БЕЗ индекса (Seq Scan, время заметно больше)
 EXPLAIN ANALYZE
 SELECT * FROM solutions
-WHERE status = 'published' AND molar_concentration BETWEEN 0.5 AND 0.52
+WHERE status = 'published' AND molar_concentration BETWEEN 0.1 AND 0.12
 ORDER BY solution_id;
 
 -- 5. Вернуть индекс после демонстрации
