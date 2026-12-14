@@ -12,11 +12,15 @@ import {
   Post,
   Put,
   Query,
+  Req,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import {
   ApiBody,
   ApiConsumes,
@@ -39,7 +43,9 @@ import { LikeSolutionDto } from './dto/like-solution.dto.js';
 import { PublishSolutionDto } from './dto/publish-solution.dto.js';
 import { SolutionFeedQueryDto } from './dto/solution-feed-query.dto.js';
 import { SolutionFiltersDto } from './dto/solution-filters.dto.js';
+import { SolutionListResponseDto } from './dto/solution-list-response.dto.js';
 import { SolutionResponseDto, toSolutionResponse } from './dto/solution-response.dto.js';
+import { FEED_COOKIE, FeedSessionService } from './feed-session.service.js';
 import { SolutionsService } from './solutions.service.js';
 
 const MAX_MEDIA_SIZE = 50 * 1024 * 1024;
@@ -52,23 +58,37 @@ interface SolutionUploadFiles {
 @ApiTags('Растворы')
 @Controller('api/solutions')
 export class SolutionsApiController {
-  constructor(private readonly solutionsService: SolutionsService) {}
+  constructor(
+    private readonly solutionsService: SolutionsService,
+    private readonly feedSessions: FeedSessionService,
+  ) {}
 
   @Get()
   @UseGuards(OptionalSessionGuard)
   @ApiOperation({
     summary: 'Список растворов',
     description:
-      'Опубликованные растворы с фильтром по молярной концентрации (min, max). ' +
+      'Опубликованные растворы с фильтром по молярной концентрации (min, max) и пагинацией ' +
+      '(page, limit; limit ограничен 100). Возвращает data, total, page, limit. ' +
       'Доступно гостю; для авторизованного пользователя заполняются признаки isCreator и isLiked.',
   })
-  @ApiOkResponse({ type: [SolutionResponseDto] })
+  @ApiOkResponse({ type: SolutionListResponseDto })
   async getList(
     @Query() filters: SolutionFiltersDto,
     @CurrentUser() user?: SessionUser,
-  ): Promise<SolutionResponseDto[]> {
-    const views = await this.solutionsService.findPublished(filters.min, filters.max);
-    return views.map((view) => toSolutionResponse(view, user?.id));
+  ): Promise<SolutionListResponseDto> {
+    const { views, total } = await this.solutionsService.findPublished(
+      filters.min,
+      filters.max,
+      filters.page,
+      filters.limit,
+    );
+    return {
+      data: views.map((view) => toSolutionResponse(view, user?.id)),
+      total,
+      page: filters.page,
+      limit: filters.limit,
+    };
   }
 
   @Get('draft')
@@ -92,8 +112,11 @@ export class SolutionsApiController {
   @ApiOperation({
     summary: 'Лента растворов',
     description:
-      'Без id возвращает первый опубликованный раствор. С id — раствор с этим id, ' +
-      'а с параметром next=true — следующий за ним (после последнего снова первый).',
+      'Лента хранится в Redis: для сессии (кука feedId, создаётся автоматически, в том числе ' +
+      'для гостя) формируется случайный набор из 100 неповторяющихся карточек. ' +
+      'Без id возвращает первую карточку набора, с id и next=true — следующую; ' +
+      'после 100-й карточки формируется новый набор. Ответ содержит порядковый номер feedPosition. ' +
+      'С id без next возвращает раствор по id (прямая ссылка).',
   })
   @ApiParam({ name: 'id', required: false, description: 'Идентификатор раствора' })
   @ApiOkResponse({ type: SolutionResponseDto })
@@ -101,11 +124,23 @@ export class SolutionsApiController {
   async getFeed(
     @Param('id', new ParseIntPipe({ optional: true })) id: number | undefined,
     @Query() query: SolutionFeedQueryDto,
-    @CurrentUser() user?: SessionUser,
+    @CurrentUser() user: SessionUser | undefined,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<SolutionResponseDto> {
-    const view = await this.solutionsService.findFeedItem(id ?? NaN, query.next ?? false);
-    if (!view) throw new NotFoundException();
-    return toSolutionResponse(view, user?.id);
+    let feedId: string | undefined = request.cookies?.[FEED_COOKIE];
+    if (!feedId) {
+      feedId = randomUUID();
+      response.cookie(FEED_COOKIE, feedId, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: this.feedSessions.ttlSeconds * 1000,
+      });
+    }
+    const result = await this.solutionsService.findFeed(feedId, id, query.next ?? false);
+    if (!result) throw new NotFoundException();
+    return { ...toSolutionResponse(result.view, user?.id), feedPosition: result.position };
   }
 
   @Post()

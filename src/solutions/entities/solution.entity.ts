@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -25,6 +26,7 @@ export class Solution {
   @Column({ name: 'name', type: 'varchar', length: 70 })
   substanceName: string;
 
+  @Index('idx_solutions_molar_concentration')
   @Column({
     name: 'molar_concentration',
     type: 'numeric',

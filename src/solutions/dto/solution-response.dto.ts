@@ -11,6 +11,7 @@ export class SolutionResponseDto {
   likesCount: number;
   isLiked: 0 | 1;
   isCreator: 0 | 1;
+  feedPosition?: number;
 }
 
 export function toSolutionResponse(view: SolutionView, currentUserId?: number): SolutionResponseDto {

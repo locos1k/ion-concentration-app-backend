@@ -4,13 +4,13 @@ import {
   Between,
   FindOptionsWhere,
   LessThanOrEqual,
-  MoreThan,
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
 import { PublishSolutionDto } from './dto/publish-solution.dto.js';
 import { Like } from './entities/like.entity.js';
 import { Solution, SolutionStatus } from './entities/solution.entity.js';
+import { FEED_BATCH_SIZE, FeedSessionService } from './feed-session.service.js';
 import { SolutionMediaService } from './solution-media.service.js';
 import { SolutionView } from './solution.model.js';
 
@@ -37,38 +37,60 @@ export class SolutionsService {
     @InjectRepository(Like)
     private readonly likeRepo: Repository<Like>,
     private readonly media: SolutionMediaService,
+    private readonly feedSessions: FeedSessionService,
   ) {}
 
-  async findFeedItem(id: number, next: boolean): Promise<SolutionView | undefined> {
-    let entity: Solution | null;
+  async findFeed(
+    feedId: string,
+    id: number | undefined,
+    next: boolean,
+  ): Promise<{ view: SolutionView; position: number | undefined } | undefined> {
+    let batch = await this.feedSessions.getBatch(feedId);
+    let targetId: number | undefined;
+    let position: number | undefined;
 
-    if (Number.isNaN(id)) {
-      entity = await this.solutionRepo.findOne({
-        where: { status: 'published' },
-        order: { id: 'ASC' },
-        relations: { likes: true },
-      });
-    } else if (next) {
-      entity = await this.solutionRepo.findOne({
-        where: { status: 'published', id: MoreThan(id) },
-        order: { id: 'ASC' },
-        relations: { likes: true },
-      });
-      if (!entity) {
-        entity = await this.solutionRepo.findOne({
-          where: { status: 'published' },
-          order: { id: 'ASC' },
-          relations: { likes: true },
-        });
+    if (id === undefined || next) {
+      if (!batch?.length) {
+        batch = await this.newFeedBatch();
+        await this.feedSessions.saveBatch(feedId, batch);
+      }
+      const index = id === undefined ? -1 : batch.indexOf(id);
+      if (id === undefined) {
+        targetId = batch[0];
+        position = 1;
+      } else if (index === -1 || index === batch.length - 1) {
+        // последняя карточка сотни (или id из чужой/устаревшей сотни) — новая сотня
+        batch = await this.newFeedBatch();
+        await this.feedSessions.saveBatch(feedId, batch);
+        targetId = batch[0];
+        position = 1;
+      } else {
+        targetId = batch[index + 1];
+        position = index + 2;
       }
     } else {
-      entity = await this.solutionRepo.findOne({
-        where: { id, status: 'published' },
-        relations: { likes: true },
-      });
+      targetId = id;
+      const index = batch?.indexOf(id) ?? -1;
+      position = index >= 0 ? index + 1 : undefined;
     }
 
-    return entity ? this.toView(entity) : undefined;
+    if (targetId === undefined) return undefined;
+    const entity = await this.solutionRepo.findOne({
+      where: { id: targetId, status: 'published' },
+      relations: { likes: true },
+    });
+    return entity ? { view: this.toView(entity), position } : undefined;
+  }
+
+  private async newFeedBatch(): Promise<number[]> {
+    const rows = await this.solutionRepo
+      .createQueryBuilder('s')
+      .select('s.id', 'id')
+      .where('s.status = :status', { status: 'published' })
+      .orderBy('random()')
+      .limit(FEED_BATCH_SIZE)
+      .getRawMany<{ id: number }>();
+    return rows.map((row) => row.id);
   }
 
   async getDraft(userId: number): Promise<SolutionView | undefined> {
@@ -79,18 +101,25 @@ export class SolutionsService {
     return entity ? this.toView(entity) : undefined;
   }
 
-  async findPublished(min?: number, max?: number): Promise<SolutionView[]> {
+  async findPublished(
+    min?: number,
+    max?: number,
+    page = 1,
+    limit = 12,
+  ): Promise<{ views: SolutionView[]; total: number }> {
     const where: FindOptionsWhere<Solution> = { status: 'published' };
     if (min !== undefined && max !== undefined) where.molarConcentration = Between(min, max);
     else if (min !== undefined) where.molarConcentration = MoreThanOrEqual(min);
     else if (max !== undefined) where.molarConcentration = LessThanOrEqual(max);
 
-    const entities = await this.solutionRepo.find({
+    const [entities, total] = await this.solutionRepo.findAndCount({
       where,
       order: { id: 'ASC' },
       relations: { likes: true },
+      skip: (page - 1) * limit,
+      take: limit,
     });
-    return entities.map((s) => this.toView(s));
+    return { views: entities.map((s) => this.toView(s)), total };
   }
 
   async createDraftWithMedia(
